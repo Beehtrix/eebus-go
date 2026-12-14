@@ -142,9 +142,6 @@ func (s *CemITPCMSuite) Test_Failures() {
 	assert.False(s.T(), s.sut.timeSeriesInPayload(payload, model.ScopeTypeTypeCommittedPowerPlan))
 }
 
-// A removed entity never answers its pending write, so its key is dropped when
-// the removal arrives; otherwise the key stays for the life of the use case and
-// hides the requests of the entity that connects in its place.
 // A device disconnect arrives with no entity, which is the main case: the keys
 // of every entity of that device are dropped before the entity type check.
 func (s *CemITPCMSuite) Test_Events_PendingClearedOnDeviceDisconnect() {
@@ -162,6 +159,9 @@ func (s *CemITPCMSuite) Test_Events_PendingClearedOnDeviceDisconnect() {
 	assert.False(s.T(), still, "a disconnect must drop the keys of the device")
 }
 
+// A removed entity never answers its pending write, so its key is dropped when
+// the removal arrives; otherwise the key stays for the life of the use case and
+// hides the requests of the entity that connects in its place.
 func (s *CemITPCMSuite) Test_Events_PendingClearedOnEntityRemoval() {
 	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimplePreliminaryIncentiveTable}
 	s.sut.pending.Store(key, time.Now().Add(time.Minute))

@@ -215,11 +215,7 @@ func (e *ITPCM) isPending(entity spineapi.EntityRemoteInterface, scope model.Sco
 	if !ok {
 		return false
 	}
-	deadline, ok := value.(time.Time)
-	if !ok {
-		e.pending.CompareAndDelete(key, value)
-		return false
-	}
+	deadline := value.(time.Time)
 	if time.Now().After(deadline) {
 		e.clearWrite(key, deadline)
 		return false
@@ -235,9 +231,8 @@ func (e *ITPCM) clearWrite(key pendingKey, deadline time.Time) {
 
 // clearPending drops every write still awaiting a result for entity, and
 // clearPendingDevice those of a disconnected device. A removed entity or device
-// never answers, so its keys would otherwise stay for the life of the use case,
-// suppress the request events of the entity that connects in its place, and hold
-// the callback that spine-go keeps until a result is dispatched.
+// never answers, so its keys would otherwise stay for the life of the use case
+// and suppress the request events of the entity that connects in its place.
 func (e *ITPCM) clearPending(entity spineapi.EntityRemoteInterface) {
 	e.pending.Range(func(key, _ any) bool {
 		if pending, ok := key.(pendingKey); ok && pending.entity == entity {
