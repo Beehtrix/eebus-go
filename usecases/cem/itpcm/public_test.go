@@ -346,3 +346,15 @@ func (s *CemITPCMSuite) Test_PowerPlan() {
 	_, err = s.sut.CommittedPowerPlan(s.heatPumpEntity)
 	assert.NotNil(s.T(), err)
 }
+
+// A write the remote never answers must not suppress updateRequired forever:
+// past the TTL the key is dropped, and the request events flow again.
+func (s *CemITPCMSuite) Test_PendingWriteExpires() {
+	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimpleCommittedIncentiveTable}
+	s.sut.pending.Store(key, time.Now().Add(-time.Second))
+
+	assert.False(s.T(), s.sut.isPending(s.heatPumpEntity, model.ScopeTypeTypeSimpleCommittedIncentiveTable))
+
+	_, still := s.sut.pending.Load(key)
+	assert.False(s.T(), still, "an expired key must be removed, not just ignored")
+}

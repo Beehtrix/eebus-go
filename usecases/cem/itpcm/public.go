@@ -168,7 +168,7 @@ func (e *ITPCM) writeIncentiveTable(
 
 	// the remote notifies updateRequired until both writes are processed
 	key := pendingKey{entity: entity, scope: scope}
-	e.pending.Store(key, struct{}{})
+	e.pending.Store(key, time.Now().Add(incentiveWriteTTL))
 
 	if _, err := incentiveTable.WriteTariffDescription(descData); err != nil {
 		e.pending.Delete(key)
@@ -196,9 +196,37 @@ type pendingKey struct {
 	scope  model.ScopeTypeType
 }
 
+// incentiveWriteTTL is how long one write may stay pending. A result normally
+// arrives in well under a second; past this the remote did not answer, and
+// suppressing updateRequired any longer would hide a request the heat pump has
+// sent. Variable so tests do not wait.
+var incentiveWriteTTL = time.Minute
+
 func (e *ITPCM) isPending(entity spineapi.EntityRemoteInterface, scope model.ScopeTypeType) bool {
-	_, ok := e.pending.Load(pendingKey{entity: entity, scope: scope})
-	return ok
+	key := pendingKey{entity: entity, scope: scope}
+	value, ok := e.pending.Load(key)
+	if !ok {
+		return false
+	}
+	deadline, ok := value.(time.Time)
+	if !ok || time.Now().After(deadline) {
+		e.pending.Delete(key)
+		return false
+	}
+	return true
+}
+
+// clearPending drops every write still awaiting a result for entity. A removed
+// entity never answers, so its keys would otherwise stay for the life of the
+// use case, keep the entity reachable, and suppress the request events of the
+// entity that connects in its place.
+func (e *ITPCM) clearPending(entity spineapi.EntityRemoteInterface) {
+	e.pending.Range(func(key, _ any) bool {
+		if pending, ok := key.(pendingKey); ok && pending.entity == entity {
+			e.pending.Delete(key)
+		}
+		return true
+	})
 }
 
 // convert the incentive table into the SPINE description and data of the tariff

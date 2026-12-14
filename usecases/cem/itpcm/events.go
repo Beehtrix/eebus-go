@@ -27,6 +27,11 @@ func (e *ITPCM) HandleEvent(payload spineapi.EventPayload) {
 		return
 	}
 
+	if internal.IsEntityRemoved(payload) {
+		e.clearPending(payload.Entity)
+		return
+	}
+
 	if payload.EventType != spineapi.EventTypeDataChange ||
 		payload.ChangeType != spineapi.ElementChangeUpdate {
 		return

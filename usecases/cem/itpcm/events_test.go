@@ -88,7 +88,7 @@ func (s *CemITPCMSuite) Test_Events_IncentiveTableRequested() {
 
 	// a pending write suppresses the request until its result arrived
 	s.events = nil
-	s.sut.pending.Store(pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimpleCommittedIncentiveTable}, struct{}{})
+	s.sut.pending.Store(pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimpleCommittedIncentiveTable}, time.Now().Add(time.Minute))
 	s.sut.HandleEvent(payload)
 	assert.Equal(s.T(), []api.EventType{DataUpdateIncentiveTable, DataRequestedPreliminaryIncentiveTable}, s.events)
 }
@@ -140,4 +140,22 @@ func (s *CemITPCMSuite) Test_Failures() {
 	s.sut.configurationDataUpdate(payload)
 	s.sut.incentiveTableDescriptionDataUpdate(payload)
 	assert.False(s.T(), s.sut.timeSeriesInPayload(payload, model.ScopeTypeTypeCommittedPowerPlan))
+}
+
+// A removed entity never answers its pending write, so its key is dropped when
+// the removal arrives; otherwise the key keeps the entity reachable and hides
+// the requests of the entity that connects in its place.
+func (s *CemITPCMSuite) Test_Events_PendingClearedOnEntityRemoval() {
+	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimplePreliminaryIncentiveTable}
+	s.sut.pending.Store(key, time.Now().Add(time.Minute))
+
+	s.sut.HandleEvent(spineapi.EventPayload{
+		Ski:        remoteSki,
+		Device:     s.remoteDevice,
+		Entity:     s.heatPumpEntity,
+		EventType:  spineapi.EventTypeEntityChange,
+		ChangeType: spineapi.ElementChangeRemove,
+	})
+
+	assert.False(s.T(), s.sut.isPending(s.heatPumpEntity, model.ScopeTypeTypeSimplePreliminaryIncentiveTable))
 }
