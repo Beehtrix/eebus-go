@@ -348,7 +348,23 @@ func (s *CemITPCMSuite) Test_PowerPlan() {
 }
 
 // A write the remote never answers must not suppress updateRequired forever:
-// past the TTL the key is dropped, and the request events flow again.
+// past the TTL the key is dropped, and the next notify flows again.
+// The late result of an older write must keep the key of a newer write for the
+// same table, which is the normal case after one unanswered write.
+func (s *CemITPCMSuite) Test_LateResultKeepsANewerPendingWrite() {
+	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimpleCommittedIncentiveTable}
+	older := time.Now().Add(time.Minute)
+	newer := time.Now().Add(2 * time.Minute)
+	s.sut.pending.Store(key, older)
+	s.sut.pending.Store(key, newer)
+
+	s.sut.clearWrite(key, older)
+	assert.True(s.T(), s.sut.isPending(s.heatPumpEntity, model.ScopeTypeTypeSimpleCommittedIncentiveTable))
+
+	s.sut.clearWrite(key, newer)
+	assert.False(s.T(), s.sut.isPending(s.heatPumpEntity, model.ScopeTypeTypeSimpleCommittedIncentiveTable))
+}
+
 func (s *CemITPCMSuite) Test_PendingWriteExpires() {
 	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimpleCommittedIncentiveTable}
 	s.sut.pending.Store(key, time.Now().Add(-time.Second))

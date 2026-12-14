@@ -18,6 +18,13 @@ var negotiationOptionKeys = []model.DeviceConfigurationKeyNameType{
 
 // handle SPINE events
 func (e *ITPCM) HandleEvent(payload spineapi.EventPayload) {
+	// A device disconnect arrives without an entity, so it is handled before
+	// the entity type check; its pending writes will never be answered.
+	if internal.IsDeviceDisconnected(payload) {
+		e.clearPendingDevice(payload.Device)
+		return
+	}
+
 	if !e.IsCompatibleEntityType(payload.Entity) {
 		return
 	}

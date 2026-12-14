@@ -143,8 +143,25 @@ func (s *CemITPCMSuite) Test_Failures() {
 }
 
 // A removed entity never answers its pending write, so its key is dropped when
-// the removal arrives; otherwise the key keeps the entity reachable and hides
-// the requests of the entity that connects in its place.
+// the removal arrives; otherwise the key stays for the life of the use case and
+// hides the requests of the entity that connects in its place.
+// A device disconnect arrives with no entity, which is the main case: the keys
+// of every entity of that device are dropped before the entity type check.
+func (s *CemITPCMSuite) Test_Events_PendingClearedOnDeviceDisconnect() {
+	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimplePreliminaryIncentiveTable}
+	s.sut.pending.Store(key, time.Now().Add(time.Minute))
+
+	s.sut.HandleEvent(spineapi.EventPayload{
+		Ski:        remoteSki,
+		Device:     s.remoteDevice,
+		EventType:  spineapi.EventTypeDeviceChange,
+		ChangeType: spineapi.ElementChangeRemove,
+	})
+
+	_, still := s.sut.pending.Load(key)
+	assert.False(s.T(), still, "a disconnect must drop the keys of the device")
+}
+
 func (s *CemITPCMSuite) Test_Events_PendingClearedOnEntityRemoval() {
 	key := pendingKey{entity: s.heatPumpEntity, scope: model.ScopeTypeTypeSimplePreliminaryIncentiveTable}
 	s.sut.pending.Store(key, time.Now().Add(time.Minute))
